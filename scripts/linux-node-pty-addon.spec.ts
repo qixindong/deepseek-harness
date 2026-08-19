@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveLinuxNodePtyAddon } from './build-exe-for-python-sdk-native-pty.ts'
+import { resolveLinuxNodePtyAddon } from './linux-node-pty-addon.ts'
 
 const roots: string[] = []
 
@@ -16,21 +16,21 @@ describe('resolveLinuxNodePtyAddon', () => {
     const built = createAddon(root, 'build', 'Release', 'pty.node')
     createAddon(root, 'prebuilds', 'linux-x64', 'pty.node')
 
-    expect(resolveLinuxNodePtyAddon(root, 'x64')).toBe(built)
+    expect(resolveLinuxNodePtyAddon(root, 'x64', 'test-builder')).toBe(built)
   })
 
   it('uses the target prebuild after an ordinary beta install', () => {
     const root = temporaryPackage()
     const prebuilt = createAddon(root, 'prebuilds', 'linux-arm64', 'pty.node')
 
-    expect(resolveLinuxNodePtyAddon(root, 'arm64')).toBe(prebuilt)
+    expect(resolveLinuxNodePtyAddon(root, 'arm64', 'test-builder')).toBe(prebuilt)
   })
 
   it('reports both expected locations when no addon is installed', () => {
     const root = temporaryPackage()
 
-    expect(() => resolveLinuxNodePtyAddon(root, 'x64')).toThrow(
-      `node-pty addon is absent from both ${join(root, 'build', 'Release', 'pty.node')} and ${join(root, 'prebuilds', 'linux-x64', 'pty.node')}`,
+    expect(() => resolveLinuxNodePtyAddon(root, 'x64', 'test-builder')).toThrow(
+      `test-builder: node-pty addon is absent from both ${join(root, 'build', 'Release', 'pty.node')} and ${join(root, 'prebuilds', 'linux-x64', 'pty.node')}`,
     )
   })
 })

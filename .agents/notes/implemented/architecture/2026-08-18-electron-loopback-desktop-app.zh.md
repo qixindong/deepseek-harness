@@ -16,7 +16,7 @@
 
 主进程使用仓库要求的系统 `node` 启动构建后的 `apps/cli` 入口，参数为 `web --port 0`。开发运行使用源码仓库中的 CLI 和仓库根目录；打包运行使用内置的后端闭包和用户主目录。它等待 CLI 的规范 ready 行，然后在唯一的 `BrowserWindow` 中加载报告的 `127.0.0.1` URL。Node 可执行文件缺失、CLI 缺失、插件加载失败、ready 输出格式错误或后端提前退出时，启动会直接失败，不会改用其他传输或运行时。
 
-`apps/desktop/scripts/` 下的桌面构建器会暂存 `@deepseek-ai/dsh` 及其生产依赖，从 `pnpm-workspace.yaml` 发现声明的工作区包，恢复 legacy deploy 目标中缺失的必需 `workspace:` 依赖和原生载荷，并将包链接替换为目标文件。它会在闭包物化和 Electron 资源复制后递归验证必需的生产依赖。Legacy deploy 会用过滤后的生产设置改写 pnpm 根工作区状态缓存，因此无论部署成功还是失败，暂存流程都会恢复该缓存原有的准确内容。暂存的 Electron shell 没有包依赖，因此 Electron Builder 禁用依赖重建；它不会针对外层工作区执行生产安装。打包后的主进程只读取 `resources/backend/lib/bin.js`，不会从源码仓库或全局安装中解析 CLI。
+`apps/desktop/scripts/` 下的桌面构建器会暂存 `@deepseek-ai/dsh` 及其生产依赖，从 `pnpm-workspace.yaml` 发现声明的工作区包，恢复 legacy deploy 目标中缺失的必需 `workspace:` 依赖和原生载荷，并将包链接替换为目标文件。构建 Linux 产物时，它优先使用工作流构建的 `node-pty/build/Release/pty.node`，否则使用已安装的目标预构建文件 `node-pty/prebuilds/linux-<arch>/pty.node`。它会在闭包物化和 Electron 资源复制后递归验证必需的生产依赖。Legacy deploy 会用过滤后的生产设置改写 pnpm 根工作区状态缓存，因此无论部署成功还是失败，暂存流程都会恢复该缓存原有的准确内容。`pnpm` 子进程通过当前 Node 可执行文件运行其 JavaScript 入口，因此 Windows 暂存不依赖命令 shim 的 shell 行为。暂存的 Electron shell 没有包依赖，因此 Electron Builder 禁用依赖重建；它不会针对外层工作区执行生产安装。打包后的主进程只读取 `resources/backend/lib/bin.js`，不会从源码仓库或全局安装中解析 CLI。
 
 桌面进程在完整生命周期内拥有该子进程。启动过程中退出会取消启动并等待子进程结束；ready 后退出会发送终止信号，并等待子进程结束后才完成 Electron 关闭。后端意外退出会终止桌面应用。这样，浏览器与桌面应用在最外层 shell 以下使用完全相同的组装方式，每条插件 route、启动 manifest 转换和 WebSocket 在两个应用中都有同一个所有者。
 
@@ -36,6 +36,7 @@ renderer 启用 context isolation 与 sandbox，禁用 Node integration。主进
 
 - 后端单元测试固定 Node 调用、ready 行精确解析、ready 前失败、启动取消、pipe 缺失和 spawn 失败行为。
 - Client TypeScript project、renderer bundle 和 Electron bundle 均从声明的源码 face 完成构建。
+- `.github/workflows/desktop.yml` 会执行不可变依赖安装，并在 pull request、`master` 推送和手动触发时分别于 Linux x64、macOS arm64 和 Windows x64 上运行根目录打包命令。AppImage、deb、DMG 与 NSIS 安装包会分别保留为七天有效的 Actions 产物；缺少任一安装包都会让对应上传步骤失败。
 - Linux 烟测在当前 Wayland session 中启动构建后的 Electron 入口，观察 Electron ready，等待真实 Web profile 报告回环 URL，加载 renderer，并仅在后端子进程被回收后退出。
 
 ## 后果

@@ -11,7 +11,7 @@ import { existsSync, statSync } from 'node:fs'
 import { chmod, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { resolveLinuxNodePtyAddon } from './build-exe-for-python-sdk-native-pty.ts'
+import { resolveLinuxNodePtyAddon } from './linux-node-pty-addon.ts'
 import { stageDeployedPackage } from './stage-deployed-package.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -337,7 +337,7 @@ class SingleExeBuild {
       'node-pty',
     )
     const destination = join(stagedBuild, 'Release', 'pty.node')
-    const source = resolveLinuxNodePtyAddon(packageDirectory, target.arch)
+    const source = resolveLinuxNodePtyAddon(packageDirectory, target.arch, 'build-exe-for-python-sdk')
     if (this.cli.dryRun) {
       console.log(`build-exe-for-python-sdk: [dry-run] cp ${source} ${destination}`)
       return

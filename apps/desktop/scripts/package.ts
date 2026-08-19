@@ -10,6 +10,8 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { build, type AfterPackContext } from 'electron-builder'
+import { resolveLinuxNodePtyAddon } from '../../../scripts/linux-node-pty-addon.ts'
+import { resolvePnpmInvocation } from '../../../scripts/pnpm-invocation.ts'
 import { stageDeployedPackage, verifyDeployedPackage } from '../../../scripts/stage-deployed-package.ts'
 
 const desktopRoot = resolve(import.meta.dirname, '..')
@@ -21,10 +23,6 @@ const outputDirectory = join(root, 'build')
 const mainSource = join(desktopRoot, 'lib', 'main.js')
 const cliSource = join(root, 'apps', 'cli', 'lib', 'bin.js')
 const desktopRequire = createRequire(join(desktopRoot, 'package.json'))
-
-function pnpmBin(): string {
-  return process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-}
 
 /** Run one inherited-stdio subprocess and reject on spawn or exit failure. */
 function run(command: string, args: string[]): Promise<void> {
@@ -41,6 +39,12 @@ function run(command: string, args: string[]): Promise<void> {
   })
 }
 
+/** Run pnpm through its shell-free JavaScript entrypoint. */
+function runPnpm(args: string[]): Promise<void> {
+  const invocation = resolvePnpmInvocation(args, 'build-desktop')
+  return run(invocation.command, invocation.args)
+}
+
 /** Read a JSON object from a required manifest path. */
 async function readManifest(path: string): Promise<Record<string, unknown>> {
   return JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>
@@ -49,20 +53,18 @@ async function readManifest(path: string): Promise<Record<string, unknown>> {
 /** Restore the Linux PTY addon omitted from pnpm's legacy deploy output. */
 async function stageLinuxPty(): Promise<void> {
   if (process.platform !== 'linux') return
-  const source = join(
+  if (process.arch !== 'x64' && process.arch !== 'arm64') {
+    throw new Error(`build-desktop: unsupported Linux architecture ${process.arch}.`)
+  }
+  const packageDirectory = join(
     root,
     'packages',
     'subprocess',
     'subprocess-local',
     'node_modules',
     'node-pty',
-    'build',
-    'Release',
-    'pty.node',
   )
-  if (!existsSync(source)) {
-    throw new Error(`build-desktop: Linux PTY addon is missing at ${source}; reinstall dependencies before packaging.`)
-  }
+  const source = resolveLinuxNodePtyAddon(packageDirectory, process.arch, 'build-desktop')
   const destination = join(backendStaging, 'node_modules', 'node-pty', 'build', 'Release', 'pty.node')
   await mkdir(join(backendStaging, 'node_modules', 'node-pty', 'build', 'Release'), { recursive: true })
   await copyFile(source, destination)
@@ -109,7 +111,7 @@ async function main(): Promise<void> {
     sourceNodeModules: join(root, 'apps', 'cli', 'node_modules'),
     logPrefix: 'build-desktop',
     omittedFiles: ['README.md', 'README.zh.md', 'README.i18n.yaml'],
-    deploy: () => run(pnpmBin(), [
+    deploy: () => runPnpm([
       '--filter',
       '@deepseek-ai/dsh',
       'deploy',

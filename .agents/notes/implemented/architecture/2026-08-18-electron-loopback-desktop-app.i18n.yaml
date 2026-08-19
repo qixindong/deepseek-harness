@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-08-18-electron-loopback-desktop-app.md
-2026-08-18-electron-loopback-desktop-app.md: 93217f69c290a725e311251ab43d0048657361b2
-2026-08-18-electron-loopback-desktop-app.zh.md: eb83a3c28331e9a144b661010b6029072ce199bf
+2026-08-18-electron-loopback-desktop-app.md: 8932f336931d5ca4acdbb85280693725d14daf62
+2026-08-18-electron-loopback-desktop-app.zh.md: 4b946db4dccbc987b2cfc91299ef6d66d8a7c509

@@ -10,6 +10,7 @@ import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { COVERAGE_EXEMPT_ENV, coverageExemptHeavySuites } from './coverage-exempt.ts'
+import { resolvePnpmInvocation } from './pnpm-invocation.ts'
 
 /** A named aggregate exposed by the gate runner. */
 export type Mode =
@@ -160,7 +161,7 @@ function pnpmScript(id: string, script: string, options: Partial<Gate> = {}): Ga
     id,
     label: options.label ?? script,
     displayCommand: `pnpm run ${script}`,
-    ...pnpmInvocation(['run', script]),
+    ...resolvePnpmInvocation(['run', script], 'run-gates'),
     ...options,
   }
 }
@@ -170,18 +171,9 @@ function pnpmExec(id: string, args: string[], options: Partial<Gate> = {}): Gate
     id,
     label: options.label ?? `pnpm exec ${args.join(' ')}`,
     displayCommand: `pnpm exec ${args.join(' ')}`,
-    ...pnpmInvocation(['exec', ...args]),
+    ...resolvePnpmInvocation(['exec', ...args], 'run-gates'),
     ...options,
   }
-}
-
-function pnpmInvocation(args: string[]): Pick<Gate, 'command' | 'args'> {
-  const entrypoint = process.env.npm_execpath
-  if (entrypoint === undefined || entrypoint === '') {
-    throw new Error('run-gates: npm_execpath is unavailable; invoke the runner through a pnpm package script.')
-  }
-  // Windows cannot spawn the pnpm.cmd shim directly; the JavaScript entrypoint keeps every host shell-free.
-  return { command: process.execPath, args: [entrypoint, ...args] }
 }
 
 /**

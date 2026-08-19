@@ -211,6 +211,142 @@ describe('CI workflow', () => {
   })
 })
 
+describe('Desktop package workflow', () => {
+  it('builds and retains native installers on Linux, macOS, and Windows', () => {
+    const workflow = loadWorkflow('.github/workflows/desktop.yml')
+    expect(workflow.on).toEqual({
+      pull_request: null,
+      push: { branches: ['master'] },
+      workflow_dispatch: null,
+    })
+    expect(workflow.permissions).toEqual({ contents: 'read' })
+    expect(workflow.concurrency).toMatchObject({
+      group: '${{ github.workflow }}-${{ github.ref }}',
+      'cancel-in-progress': true,
+    })
+
+    const platforms = [
+      {
+        job: 'linux-x64',
+        name: 'desktop / Linux x64 packages',
+        runner: 'ubuntu-24.04',
+        build: 'Build Linux desktop packages',
+        pnpmCache: true,
+        electronCache: '~/.cache/electron\n~/.cache/electron-builder\n',
+        artifacts: [
+          {
+            step: 'Upload AppImage',
+            name: 'deepseek-harness-desktop-linux-x86_64-appimage',
+            path: 'build/DeepSeek-Harness-*-linux-x86_64.AppImage',
+          },
+          {
+            step: 'Upload deb',
+            name: 'deepseek-harness-desktop-linux-amd64-deb',
+            path: 'build/DeepSeek-Harness-*-linux-amd64.deb',
+          },
+        ],
+      },
+      {
+        job: 'macos-arm64',
+        name: 'desktop / macOS arm64 package',
+        runner: 'macos-latest',
+        build: 'Build macOS desktop package',
+        pnpmCache: true,
+        electronCache: '~/Library/Caches/electron\n~/Library/Caches/electron-builder\n',
+        artifacts: [{
+          step: 'Upload DMG',
+          name: 'deepseek-harness-desktop-mac-arm64-dmg',
+          path: 'build/DeepSeek-Harness-*-mac-arm64.dmg',
+        }],
+      },
+      {
+        job: 'windows-x64',
+        name: 'desktop / Windows x64 package',
+        runner: 'windows-2025',
+        build: 'Build Windows desktop package',
+        shell: 'pwsh',
+        pnpmCache: false,
+        electronCache: '~/AppData/Local/electron/Cache\n~/AppData/Local/electron-builder/Cache\n',
+        artifacts: [{
+          step: 'Upload NSIS installer',
+          name: 'deepseek-harness-desktop-windows-x64-nsis',
+          path: 'build/DeepSeek-Harness-*-win-x64.exe',
+        }],
+      },
+    ] as const
+
+    for (const platform of platforms) {
+      const job = workflowJob(workflow, platform.job)
+      expect(job).toMatchObject({
+        name: platform.name,
+        'runs-on': platform.runner,
+        'timeout-minutes': 30,
+      })
+      if (!Array.isArray(job.steps)) throw new TypeError(`${platform.job} must define steps`)
+      const steps = job.steps.filter(isRecord)
+      const pnpmSetup = steps.find(step => step.uses === 'pnpm/action-setup@v4')
+      const nodeSetup = steps.find(step => step.uses === 'actions/setup-node@v6')
+      const electronCache = steps.find(step => step.name === 'Cache Electron downloads')
+      const install = steps.find(step => step.name === 'Install (immutable)')
+      const build = steps.find(step => step.name === platform.build)
+      const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
+
+      expect(pnpmSetup).toMatchObject({ with: { dest: runnerPrivatePnpmDestination } })
+      expect(nodeSetup).toEqual({
+        uses: 'actions/setup-node@v6',
+        with: {
+          'node-version': '${{ env.PRIMARY_NODE_VERSION }}',
+          ...(platform.pnpmCache ? { cache: 'pnpm' } : {}),
+        },
+      })
+      expect(electronCache).toEqual({
+        name: 'Cache Electron downloads',
+        uses: 'actions/cache@v4',
+        with: {
+          path: platform.electronCache,
+          key: "${{ runner.os }}-electron-${{ hashFiles('pnpm-lock.yaml') }}",
+          'restore-keys': '${{ runner.os }}-electron-\n',
+        },
+      })
+      expect(install).toMatchObject({ run: 'pnpm install --frozen-lockfile' })
+      expect(build).toMatchObject({ run: 'pnpm run build:desktop' })
+      if ('shell' in platform) {
+        expect(install).toMatchObject({ shell: platform.shell })
+        expect(build).toMatchObject({ shell: platform.shell })
+      }
+      expect(uploads).toHaveLength(platform.artifacts.length)
+      for (const artifact of platform.artifacts) {
+        expect(uploads).toContainEqual(expect.objectContaining({
+          name: artifact.step,
+          with: {
+            name: artifact.name,
+            path: artifact.path,
+            'if-no-files-found': 'error',
+            'retention-days': 7,
+            'compression-level': 0,
+          },
+        }))
+      }
+      const buildIndex = steps.indexOf(build ?? {})
+      expect(buildIndex).toBeGreaterThan(-1)
+      for (const upload of uploads) expect(steps.indexOf(upload)).toBeGreaterThan(buildIndex)
+    }
+
+    const windows = workflowJob(workflow, 'windows-x64')
+    if (!Array.isArray(windows.steps)) throw new TypeError('windows-x64 must define steps')
+    const developerMode = windows.steps.filter(isRecord)
+      .find(step => step.name === 'Enable Developer Mode (symlink support)')
+    expect(developerMode).toMatchObject({
+      name: 'Enable Developer Mode (symlink support)',
+      shell: 'pwsh',
+    })
+    if (typeof developerMode?.run !== 'string') {
+      throw new TypeError('Windows Developer Mode step must define a command')
+    }
+    expect(developerMode.run).toContain('AllowDevelopmentWithoutDevLicense')
+  })
+})
+
 describe('E2B e2e workflow', () => {
   it('is manual-only and fails loud before running the focused live suite', () => {
     const workflow = loadWorkflow('.github/workflows/e2b-e2e.yml')
