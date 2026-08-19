@@ -34,6 +34,10 @@ pnpm run build
 pnpm dsh web
 ```
 
+如需从同一源码仓库启动桌面应用，请运行 `pnpm desktop`。该命令会构建仓库、在操作系统分配的回环端口上启动 `dsh web` profile，并通过 Electron 打开。Electron 应用及其打包配置位于 `apps/desktop`；所需包已经构建后，后续仅修改桌面端时可使用 `pnpm desktop:built`。
+
+在仓库根目录运行 `pnpm build:desktop` 可构建当前平台的桌面发行产物。该命令会包含生产环境的 `dsh` CLI 和插件依赖闭包，在 Linux 上生成带版本号的 AppImage 和 deb 包，在 macOS 上生成 DMG，在 Windows 上生成 NSIS 安装程序，并将产物写入根目录的 `build/`；安装后的应用启动时要求系统提供受支持的 `node` 可执行文件。
+
 ## 社区与支持
 
 - 欢迎通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。

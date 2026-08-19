@@ -704,6 +704,17 @@
         "tests/**/*.ts"
       ]
     },
+    "apps/desktop": {
+      "entry": [
+        "src/main.ts",
+        "tests/**/*.spec.ts"
+      ],
+      "project": [
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "tests/**/*.ts"
+      ]
+    },
     "apps/web": {
       "entry": [
         "tests/**/*.e2e.ts",

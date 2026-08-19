@@ -34,6 +34,10 @@ pnpm run build
 pnpm dsh web
 ```
 
+To launch the desktop application from the same checkout, run `pnpm desktop`. The command builds the repository, starts the `dsh web` profile on an OS-assigned loopback port, and opens it in Electron. The Electron application and packaging configuration live in `apps/desktop`; use `pnpm desktop:built` after subsequent desktop-only edits when the required packages are already built.
+
+Run `pnpm build:desktop` from the repository root to build the current platform's desktop distribution. The command includes the production `dsh` CLI and plugin dependency closure, writes versioned AppImage and deb packages on Linux, a DMG on macOS, or an NSIS installer on Windows under the root `build/` directory, and requires a supported system `node` executable when the installed application starts.
+
 ## Community and support
 
 - Feel free to submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).

@@ -4,8 +4,9 @@
  * index transform taps, and the single fallback seat for everything no route
  * claims). Knows no harness concepts and serves no files; the composing
  * application's frontend plugin owns dist serving through the fallback hook.
- * Web shape only — Electron loads dist over file:// and carries fetch over an
- * IPC bridge. This package never prints: the URL line belongs to the shell.
+ * The browser and Electron applications both use this HTTP carrier; Electron
+ * binds it to an OS-assigned loopback port. This package never prints: the URL
+ * line belongs to the shell.
  */
 
 import { createServer } from 'node:http'
@@ -50,7 +51,7 @@ export interface Config {
 }
 
 /**
- * The browser HTTP carrier service. Activation listens immediately. Route
+ * The GUI HTTP carrier service. Activation listens immediately. Route
  * registration order does not affect requests because configured named routes
  * must be distinct, and the fallback handler answers anything not yet claimed
  * during startup with 404 until its owner registers. A listen failure rejects
